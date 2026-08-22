@@ -1,0 +1,17 @@
+{
+  "name": "World Atlas — Interactive 3D Encyclopedia of Earth",
+  "short_name": "World Atlas",
+  "description": "Explore Earth in 3D: countries, cities, history, and culture across time, with an AI assistant that understands what you're looking at.",
+  "start_url": "/",
+  "id": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05070d",
+  "theme_color": "#05070d",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
