@@ -20,12 +20,28 @@ const SUPPORTED_IDS = new Set([
   "276", "356", "840", "826", "250", "156", "392", "643", "380", "724",
 ]);
 
-// At the default zoomed-out view, labeling every one of ~195 countries would
-// be an unreadable wall of overlapping text, so only sufficiently
-// populous/major countries show by default; the rest reveal themselves once
-// the user zooms in past this altitude, where there's enough screen space.
-const MAJOR_POPULATION_THRESHOLD = 20_000_000;
-const ZOOM_SHOW_ALL_LABELS_ALTITUDE = 1.3;
+// Screen-space label decluttering: rather than a fixed population cutoff,
+// labels are placed greedily (biggest population first, selected country
+// always first) and skipped if their estimated footprint would overlap an
+// already-placed label's projected screen position. This naturally adapts to
+// zoom level (more labels fit once zoomed in) and to viewport size (a
+// smaller canvas on mobile fits fewer before colliding) with no manual
+// per-breakpoint tuning.
+const LABEL_PADDING_PX = 10;
+
+function labelRadiusPx(name: string) {
+  return 14 + name.length * 3;
+}
+
+function angularDistanceDeg(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const toRad = Math.PI / 180;
+  const p1 = lat1 * toRad;
+  const p2 = lat2 * toRad;
+  const dp = (lat2 - lat1) * toRad;
+  const dl = (lng2 - lng1) * toRad;
+  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 180) / Math.PI;
+}
 
 function buildStarfield(count = 2200, radius = 800) {
   const positions = new Float32Array(count * 3);
@@ -69,7 +85,7 @@ export default function GlobeCanvas() {
   const [dims, setDims] = useState({ width: 800, height: 600 });
   const [countries, setCountries] = useState<CountryFeature[]>([]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [showAllLabels, setShowAllLabels] = useState(false);
+  const [visibleLabelIds, setVisibleLabelIds] = useState<Set<string>>(new Set());
   const initialized = useRef(false);
   const lastZoomCheck = useRef(0);
 
@@ -136,15 +152,78 @@ export default function GlobeCanvas() {
     );
   }, [flyToTarget]);
 
-  const handleZoom = useCallback((pov: { altitude: number }) => {
+  const countryLabelInfo = useMemo(
+    () =>
+      countries.map((f) => {
+        const flagship = getCountryByNumericId(f.id);
+        const overview = flagship ? undefined : dataProvider.getCountryOverview(f.id);
+        const [lng, lat] = geoCentroid(f as unknown as Parameters<typeof geoCentroid>[0]);
+        return {
+          id: f.id,
+          lat,
+          lng,
+          name: flagship?.name ?? overview?.name ?? f.properties.name,
+          population: flagship?.population ?? overview?.population ?? 0,
+        };
+      }),
+    [countries]
+  );
+
+  const recomputeVisibleLabels = useCallback(() => {
+    const g = globeRef.current;
+    if (!g || countryLabelInfo.length === 0) return;
+    const pov = g.pointOfView();
+    const { width, height } = dims;
+
+    const candidates = countryLabelInfo
+      .filter((c) => angularDistanceDeg(pov.lat, pov.lng, c.lat, c.lng) <= 90)
+      .map((c) => {
+        const { x, y } = g.getScreenCoords(c.lat, c.lng, 0.011);
+        return { ...c, x, y };
+      })
+      .filter((c) => c.x >= 0 && c.x <= width && c.y >= 0 && c.y <= height)
+      .sort((a, b) => {
+        if (a.id === selectedCountryId) return -1;
+        if (b.id === selectedCountryId) return 1;
+        return b.population - a.population;
+      });
+
+    const placed: { x: number; y: number; r: number }[] = [];
+    const accepted = new Set<string>();
+    for (const c of candidates) {
+      const r = labelRadiusPx(c.name);
+      const collides = placed.some((p) => {
+        const dx = p.x - c.x;
+        const dy = p.y - c.y;
+        return dx * dx + dy * dy < (p.r + r + LABEL_PADDING_PX) ** 2;
+      });
+      if (!collides) {
+        placed.push({ x: c.x, y: c.y, r });
+        accepted.add(c.id);
+      }
+    }
+    setVisibleLabelIds(accepted);
+  }, [countryLabelInfo, dims, selectedCountryId]);
+
+  const handleZoom = useCallback(() => {
     const now = Date.now();
     if (now - lastZoomCheck.current < 150) return;
     lastZoomCheck.current = now;
-    setShowAllLabels((prev) => {
-      const shouldShowAll = pov.altitude <= ZOOM_SHOW_ALL_LABELS_ALTITUDE;
-      return shouldShowAll === prev ? prev : shouldShowAll;
-    });
-  }, []);
+    recomputeVisibleLabels();
+  }, [recomputeVisibleLabels]);
+
+  // Recompute decluttered labels whenever the candidate set or viewport changes
+  // (e.g. the initial load, or a tablet/phone rotating between orientations),
+  // and on a steady interval regardless — the continuous autoRotate-driven
+  // camera motion doesn't reliably keep re-triggering onZoom's listener in
+  // practice, so without this the label set goes stale as the globe keeps
+  // turning (some countries' labels rotate out of view with nothing new
+  // revealed to replace them).
+  useEffect(() => {
+    recomputeVisibleLabels();
+    const interval = setInterval(recomputeVisibleLabels, 400);
+    return () => clearInterval(interval);
+  }, [recomputeVisibleLabels]);
 
   const handlePolygonClick = useCallback(
     (polygon: object) => {
@@ -253,7 +332,7 @@ export default function GlobeCanvas() {
     // three-globe's bundled label font lacks glyphs for many accented Latin
     // characters (renders as "?"); strip diacritics for the 3D label only —
     // the 2D UI (panels, search, tooltips) always shows the real spelling.
-    return (d as { name: string }).name.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    return (d as { name: string }).name.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   }, []);
   const labelColor = useCallback(() => "rgba(255,255,255,0.75)", []);
   const pointLat = useCallback((d: object) => (d as { lat: number }).lat, []);
@@ -274,28 +353,9 @@ export default function GlobeCanvas() {
   const ringColor = useCallback(() => (t: number) => `rgba(251,146,60,${1 - t})`, []);
   const noop = useCallback(() => {}, []);
 
-  const countryLabelInfo = useMemo(
-    () =>
-      countries.map((f) => {
-        const flagship = getCountryByNumericId(f.id);
-        const overview = flagship ? undefined : dataProvider.getCountryOverview(f.id);
-        const [lng, lat] = geoCentroid(f as unknown as Parameters<typeof geoCentroid>[0]);
-        return {
-          lat,
-          lng,
-          name: flagship?.name ?? overview?.name ?? f.properties.name,
-          population: flagship?.population ?? overview?.population ?? 0,
-        };
-      }),
-    [countries]
-  );
-
   const visibleLabels = useMemo(
-    () =>
-      showAllLabels
-        ? countryLabelInfo
-        : countryLabelInfo.filter((c) => c.population >= MAJOR_POPULATION_THRESHOLD),
-    [countryLabelInfo, showAllLabels]
+    () => countryLabelInfo.filter((c) => visibleLabelIds.has(c.id)),
+    [countryLabelInfo, visibleLabelIds]
   );
 
   return (
