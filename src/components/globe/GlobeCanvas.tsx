@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import * as THREE from "three";
 import GlobeGL, { type GlobeMethods } from "react-globe.gl";
 import { feature } from "topojson-client";
+import { geoCentroid } from "d3-geo";
 import { useAppStore } from "@/store/useAppStore";
 import { dataProvider } from "@/lib/data-provider";
 import { getCountryByNumericId } from "@/data/countries";
@@ -18,6 +19,13 @@ interface CountryFeature {
 const SUPPORTED_IDS = new Set([
   "276", "356", "840", "826", "250", "156", "392", "643", "380", "724",
 ]);
+
+// At the default zoomed-out view, labeling every one of ~195 countries would
+// be an unreadable wall of overlapping text, so only sufficiently
+// populous/major countries show by default; the rest reveal themselves once
+// the user zooms in past this altitude, where there's enough screen space.
+const MAJOR_POPULATION_THRESHOLD = 20_000_000;
+const ZOOM_SHOW_ALL_LABELS_ALTITUDE = 1.3;
 
 function buildStarfield(count = 2200, radius = 800) {
   const positions = new Float32Array(count * 3);
@@ -61,7 +69,9 @@ export default function GlobeCanvas() {
   const [dims, setDims] = useState({ width: 800, height: 600 });
   const [countries, setCountries] = useState<CountryFeature[]>([]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [showAllLabels, setShowAllLabels] = useState(false);
   const initialized = useRef(false);
+  const lastZoomCheck = useRef(0);
 
   const mode = useAppStore((s) => s.mode);
   const year = useAppStore((s) => s.year);
@@ -125,6 +135,16 @@ export default function GlobeCanvas() {
       1400
     );
   }, [flyToTarget]);
+
+  const handleZoom = useCallback((pov: { altitude: number }) => {
+    const now = Date.now();
+    if (now - lastZoomCheck.current < 150) return;
+    lastZoomCheck.current = now;
+    setShowAllLabels((prev) => {
+      const shouldShowAll = pov.altitude <= ZOOM_SHOW_ALL_LABELS_ALTITUDE;
+      return shouldShowAll === prev ? prev : shouldShowAll;
+    });
+  }, []);
 
   const handlePolygonClick = useCallback(
     (polygon: object) => {
@@ -229,7 +249,12 @@ export default function GlobeCanvas() {
   );
   const labelLat = useCallback((d: object) => (d as { lat: number }).lat, []);
   const labelLng = useCallback((d: object) => (d as { lng: number }).lng, []);
-  const labelText = useCallback((d: object) => (d as { name: string }).name, []);
+  const labelText = useCallback((d: object) => {
+    // three-globe's bundled label font lacks glyphs for many accented Latin
+    // characters (renders as "?"); strip diacritics for the 3D label only —
+    // the 2D UI (panels, search, tooltips) always shows the real spelling.
+    return (d as { name: string }).name.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  }, []);
   const labelColor = useCallback(() => "rgba(255,255,255,0.75)", []);
   const pointLat = useCallback((d: object) => (d as { lat: number }).lat, []);
   const pointLng = useCallback((d: object) => (d as { lng: number }).lng, []);
@@ -249,16 +274,28 @@ export default function GlobeCanvas() {
   const ringColor = useCallback(() => (t: number) => `rgba(251,146,60,${1 - t})`, []);
   const noop = useCallback(() => {}, []);
 
-  const supportedLabels = useMemo(
+  const countryLabelInfo = useMemo(
     () =>
-      countries
-        .filter((f) => SUPPORTED_IDS.has(f.id))
-        .map((f) => {
-          const c = getCountryByNumericId(f.id);
-          return c ? { lat: c.capitalLocation.lat, lng: c.capitalLocation.lng, name: c.name } : null;
-        })
-        .filter(Boolean) as { lat: number; lng: number; name: string }[],
+      countries.map((f) => {
+        const flagship = getCountryByNumericId(f.id);
+        const overview = flagship ? undefined : dataProvider.getCountryOverview(f.id);
+        const [lng, lat] = geoCentroid(f as unknown as Parameters<typeof geoCentroid>[0]);
+        return {
+          lat,
+          lng,
+          name: flagship?.name ?? overview?.name ?? f.properties.name,
+          population: flagship?.population ?? overview?.population ?? 0,
+        };
+      }),
     [countries]
+  );
+
+  const visibleLabels = useMemo(
+    () =>
+      showAllLabels
+        ? countryLabelInfo
+        : countryLabelInfo.filter((c) => c.population >= MAJOR_POPULATION_THRESHOLD),
+    [countryLabelInfo, showAllLabels]
   );
 
   return (
@@ -282,7 +319,8 @@ export default function GlobeCanvas() {
         polygonLabel={polygonLabel}
         onPolygonHover={handlePolygonHover}
         onPolygonClick={handlePolygonClick}
-        labelsData={supportedLabels}
+        onZoom={handleZoom}
+        labelsData={visibleLabels}
         labelLat={labelLat}
         labelLng={labelLng}
         labelText={labelText}
