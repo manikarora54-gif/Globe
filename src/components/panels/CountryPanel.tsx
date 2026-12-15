@@ -119,8 +119,7 @@ export function CountryPanel() {
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
-                <Stat label="Capital" value={country.capital} />
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
                 <Stat label="Continent" value={country.continent} />
                 <Stat label="Population" value={`${formatNumber(country.population)} (${country.populationYear})`} />
                 <Stat label="Area" value={`${country.area.toLocaleString()} km²`} />
@@ -238,7 +237,7 @@ export function CountryPanel() {
             </TabsContent>
 
             <TabsContent value="people" className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <Stat label="Population" value={`${formatNumber(country.population)} (${country.populationYear})`} />
                 <Stat label="Density" value={`${country.people.populationDensity}/km²`} />
                 <Stat label="Urbanization" value={`${country.people.urbanizationPct}%`} />

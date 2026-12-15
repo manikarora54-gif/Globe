@@ -32,7 +32,7 @@ export function Timeline() {
     <div
       className={cn(
         "pointer-events-auto absolute inset-x-0 bottom-0 z-20 p-3 sm:p-4 transition-[right] duration-300",
-        panelOpen && "max-md:hidden md:right-[420px]"
+        panelOpen && "max-lg:hidden lg:right-[420px]"
       )}
     >
       <div className="mx-auto max-w-4xl rounded-2xl glass-panel p-4">

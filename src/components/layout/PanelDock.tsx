@@ -14,18 +14,18 @@ export function PanelDock() {
     <div
       className={cn(
         "pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-end",
-        "md:inset-y-0 md:right-0 md:left-auto md:items-stretch"
+        "lg:inset-y-0 lg:right-0 lg:left-auto lg:items-stretch"
       )}
     >
       <div
         className={cn(
           "pointer-events-auto w-full overflow-hidden rounded-t-2xl glass-panel shadow-2xl transition-transform duration-300 ease-out",
-          "max-h-[78vh] md:max-h-none md:h-full md:w-[420px] md:rounded-t-none md:rounded-l-2xl",
-          open ? "translate-y-0 md:translate-x-0" : "translate-y-full md:translate-y-0 md:translate-x-full"
+          "max-h-[78vh] lg:max-h-none lg:h-full lg:w-[420px] lg:rounded-t-none lg:rounded-l-2xl",
+          open ? "translate-y-0 lg:translate-x-0" : "translate-y-full lg:translate-y-0 lg:translate-x-full"
         )}
       >
-        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20 md:hidden" />
-        <div className="h-[calc(78vh-8px)] md:h-full">
+        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20 lg:hidden" />
+        <div className="h-[calc(78vh-8px)] lg:h-full">
           {activePanel === "country" && <CountryPanel />}
           {activePanel === "city" && <CityPanel />}
           {activePanel === "event" && <EventPanel />}

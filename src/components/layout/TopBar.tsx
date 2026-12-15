@@ -33,7 +33,7 @@ export function TopBar() {
     <div
       className={cn(
         "pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-3 p-3 sm:p-4 transition-[margin] duration-300",
-        panelOpen && "md:mr-[420px]"
+        panelOpen && "lg:mr-[420px]"
       )}
     >
       <div className="flex items-center justify-between gap-3">
@@ -66,7 +66,7 @@ export function TopBar() {
         </div>
       </div>
 
-      <div className="pointer-events-auto self-center">
+      <div className="pointer-events-auto max-w-full self-center">
         <ModeSelector />
       </div>
     </div>
