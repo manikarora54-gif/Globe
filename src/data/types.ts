@@ -13,6 +13,28 @@ export interface CountryRelationship {
   description: string;
 }
 
+// Lighter-weight record for every sovereign country that doesn't have a full
+// deep profile (see Country below). Core, stable facts only — no economy,
+// culture, history, or relationships, so there's nothing here that invites
+// fabrication for countries we have less detailed sourcing for.
+export interface CountryOverview {
+  id: string;
+  name: string;
+  officialName: string;
+  flagEmoji: string;
+  capital: string;
+  continent: string;
+  region: string;
+  population: number;
+  populationYear: number;
+  area: number;
+  currency: { name: string; code: string; symbol: string };
+  languages: string[];
+  government: string;
+  callingCode: string;
+  tld: string;
+}
+
 export interface TimelinePoint {
   year: number;
   title: string;

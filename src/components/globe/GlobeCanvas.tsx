@@ -157,11 +157,16 @@ export default function GlobeCanvas() {
       const isHovered = f.id === hoveredId;
       const isSupported = SUPPORTED_IDS.has(f.id);
 
-      if (mode === "population" || mode === "economy") {
+      if (mode === "population") {
+        const pop = getCountryByNumericId(f.id)?.population ?? dataProvider.getCountryOverview(f.id)?.population;
+        if (pop === undefined) return "rgba(120,130,150,0.12)";
+        const color = populationColor(pop);
+        return isSelected ? color.replace("0.85", "1") : color;
+      }
+      if (mode === "economy") {
         const country = getCountryByNumericId(f.id);
         if (!country) return "rgba(120,130,150,0.12)";
-        const color =
-          mode === "population" ? populationColor(country.population) : gdpColor(country.economy.gdpPerCapitaUsd);
+        const color = gdpColor(country.economy.gdpPerCapitaUsd);
         return isSelected ? color.replace("0.85", "1") : color;
       }
 
@@ -207,12 +212,15 @@ export default function GlobeCanvas() {
   const polygonLabel = useCallback((polygon: object) => {
     const f = polygon as CountryFeature;
     const c = getCountryByNumericId(f.id);
+    const overview = c ? undefined : dataProvider.getCountryOverview(f.id);
+    const flag = c?.flagEmoji ?? overview?.flagEmoji;
+    const capital = c?.capital ?? overview?.capital;
     return `<div style="
         background: rgba(10,14,24,0.92); border:1px solid rgba(255,255,255,0.12);
         padding:8px 12px; border-radius:8px; color:#f5f6fa; font-family:inherit;
         font-size:12.5px; max-width:220px;">
-        <div style="font-weight:600; font-size:13.5px;">${c ? `${c.flagEmoji} ` : ""}${f.properties.name}</div>
-        ${c ? `<div style="opacity:0.7; margin-top:2px;">Capital: ${c.capital}</div>` : `<div style="opacity:0.55; margin-top:2px;">Click to select</div>`}
+        <div style="font-weight:600; font-size:13.5px;">${flag ? `${flag} ` : ""}${f.properties.name}</div>
+        ${capital ? `<div style="opacity:0.7; margin-top:2px;">Capital: ${capital}</div>` : `<div style="opacity:0.55; margin-top:2px;">Click to select</div>`}
       </div>`;
   }, []);
   const handlePolygonHover = useCallback(

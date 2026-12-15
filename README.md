@@ -39,9 +39,9 @@ Create a `.env.local` with `ANTHROPIC_API_KEY=sk-ant-...` to turn on the assista
 
 **Core globe (Phase 1)**
 - 3D Earth with real country borders, dark space background, procedural starfield, atmosphere glow, auto-rotate, drag-to-rotate, scroll/pinch-to-zoom
-- Click any of the world's ~176 countries; the 10 countries with full profiles (Germany, India, United States, United Kingdom, France, China, Japan, Russia, Italy, Spain) open a rich tabbed panel (Overview, Geography, People, Economy, Government, Culture, Travel). Every other country still resolves to a clear "not built yet" panel — never a dead click.
-- Global search (⌘K) across countries, cities, and historical events, categorized results, flies the camera to the selection
-- Fully responsive: side panel on desktop, bottom sheet on mobile; touch rotate/pinch works
+- Click any of the world's ~195 countries; the 10 flagship countries (Germany, India, United States, United Kingdom, France, China, Japan, Russia, Italy, Spain) get a rich tabbed panel (Overview, Geography, People, Economy, Government, Culture, Travel). Every other sovereign country gets a lighter but real, sourced **Overview** card (capital, population, area, currency, languages, government, calling code, TLD). Only genuine dependent territories and a few disputed regions with no clean ISO code (Puerto Rico, Hong Kong, Greenland, Western Sahara, etc.) fall back to a short explanatory note — never a dead click.
+- Global search (⌘K) across all ~195 countries, cities, and historical events, categorized results, flies the camera to the selection
+- Fully responsive: side panel on desktop (≥1024px), full-width bottom sheet on mobile *and* tablet (portrait and landscape up to 1024px, where a narrow 420px sidebar would feel cramped); touch rotate/pinch works
 
 **History mode (Phase 2)**
 - Timeline scrubber from 2600 BC to today with era shortcuts (500 BC, 0, 500, 1000, 1500, 1800, 1900, 1945, 1990, 2026)
@@ -60,7 +60,7 @@ Create a `.env.local` with `ANTHROPIC_API_KEY=sk-ant-...` to turn on the assista
 - Graceful, honest "not configured" state when `ANTHROPIC_API_KEY` is absent, rather than a broken chat box
 
 **Visualization modes (Phase 5, partial)**
-- **Explore**, **History**, **Population**, and **Economy** modes are live — Population/Economy recolor the globe by real data for the 10 profiled countries (other countries stay neutral rather than showing invented numbers)
+- **Explore**, **History**, **Population**, and **Economy** modes are live. Population coloring uses real data for all ~195 countries (flagship + overview tier); Economy coloring uses real GDP data for the 10 flagship countries only, since GDP figures are more volatile and riskier to state confidently for every country without a live data source (other countries stay neutral there rather than showing invented numbers)
 - **Languages**, **Climate**, **Geography**, **Conflict**, **Empires**, **Trade** are visible in the mode switcher and clearly labeled "coming soon" rather than silently doing nothing
 
 ## Data layer
@@ -72,13 +72,30 @@ currently live in `src/data/*.ts`. Swapping in Wikidata, a Postgres/Supabase
 schema, or any other source later means rewriting `data-provider.ts` only;
 no UI code needs to change.
 
-Country/city facts (capital, government, population, GDP, etc.) are curated,
-real figures drawn from general World Bank / UN / IMF–style statistics,
-approximate as of ~2023–2024 and labeled with a source list per country —
-not fabricated, and not claimed to be live/real-time. Historical events and
-timelines are all real, independently verifiable history (Berlin Wall,
-Meiji Restoration, Indian independence, etc.) — nothing on the timeline is
-invented.
+Two tiers of country data:
+- **Flagship (`src/data/countries.ts`, 10 countries)** — full profiles:
+  geography, people, economy, government, culture, travel, a historical
+  timeline, and relationships to other countries, each with a source list.
+- **Overview (`src/data/country-overviews.ts`, 185 countries)** — every
+  other UN-recognized sovereign country (plus Vatican City, Palestine, and
+  Taiwan). Lighter by design: just the stable, low-risk-of-error facts
+  (capital, government type, currency, official language(s), area, calling
+  code, TLD, continent/region) and an approximate ~2023 population. No
+  economic, cultural, or historical claims are made for these — that's
+  precisely what keeps them safe to state confidently for every country in
+  the world.
+
+Genuinely non-sovereign dependent territories (Puerto Rico, Hong Kong,
+Macao, Greenland, Bermuda, the Crown dependencies, French/British/Dutch/US
+overseas territories, etc.) and a handful of disputed regions that share no
+single clean ISO numeric id in this map data (Kosovo, Somaliland, Northern
+Cyprus, Western Sahara) are intentionally left out of both tiers — they
+still resolve to a short, honest explanatory panel rather than invented
+government/economy data.
+
+Historical events and timelines are all real, independently verifiable
+history (Berlin Wall, Meiji Restoration, Indian independence, etc.) —
+nothing on the timeline is invented.
 
 Country border geometry is Natural Earth 1:50m via the `world-atlas` npm
 package, served as a static JSON file from `/public/data` and converted to

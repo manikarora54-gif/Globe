@@ -2,9 +2,10 @@
 // than importing raw data files directly, so the underlying source (static JSON
 // today) can later be swapped for a live API/database without touching UI code.
 import { countries, countryList, getCountryByNumericId } from "@/data/countries";
+import { countryOverviews, getCountryOverviewByNumericId } from "@/data/country-overviews";
 import { cities, cityList } from "@/data/cities";
 import { events, getEventsForCountry, getEventById } from "@/data/events";
-import type { Country, City, HistoricalEvent } from "@/data/types";
+import type { Country, CountryOverview, City, HistoricalEvent } from "@/data/types";
 
 export const dataProvider = {
   getAllCountries(): Country[] {
@@ -12,6 +13,9 @@ export const dataProvider = {
   },
   getCountry(id: string): Country | undefined {
     return getCountryByNumericId(id);
+  },
+  getCountryOverview(id: string): CountryOverview | undefined {
+    return getCountryOverviewByNumericId(id);
   },
   getAllCities(): City[] {
     return cityList;
@@ -53,6 +57,11 @@ export function search(query: string, limit = 8): SearchResult[] {
   const results: SearchResult[] = [];
 
   for (const c of countryList) {
+    if (c.name.toLowerCase().includes(q) || c.capital.toLowerCase().includes(q)) {
+      results.push({ type: "country", id: c.id, title: c.name, subtitle: `Country · ${c.capital}`, countryId: c.id });
+    }
+  }
+  for (const c of Object.values(countryOverviews)) {
     if (c.name.toLowerCase().includes(q) || c.capital.toLowerCase().includes(q)) {
       results.push({ type: "country", id: c.id, title: c.name, subtitle: `Country · ${c.capital}`, countryId: c.id });
     }
