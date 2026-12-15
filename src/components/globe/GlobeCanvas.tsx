@@ -20,29 +20,6 @@ const SUPPORTED_IDS = new Set([
   "276", "356", "840", "826", "250", "156", "392", "643", "380", "724",
 ]);
 
-// Screen-space label decluttering: rather than a fixed population cutoff,
-// labels are placed greedily (biggest population first, selected country
-// always first) and skipped if their estimated footprint would overlap an
-// already-placed label's projected screen position. This naturally adapts to
-// zoom level (more labels fit once zoomed in) and to viewport size (a
-// smaller canvas on mobile fits fewer before colliding) with no manual
-// per-breakpoint tuning.
-const LABEL_PADDING_PX = 10;
-
-function labelRadiusPx(name: string) {
-  return 14 + name.length * 3;
-}
-
-function angularDistanceDeg(lat1: number, lng1: number, lat2: number, lng2: number) {
-  const toRad = Math.PI / 180;
-  const p1 = lat1 * toRad;
-  const p2 = lat2 * toRad;
-  const dp = (lat2 - lat1) * toRad;
-  const dl = (lng2 - lng1) * toRad;
-  const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-  return (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 180) / Math.PI;
-}
-
 function buildStarfield(count = 2200, radius = 800) {
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
@@ -85,9 +62,7 @@ export default function GlobeCanvas() {
   const [dims, setDims] = useState({ width: 800, height: 600 });
   const [countries, setCountries] = useState<CountryFeature[]>([]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [visibleLabelIds, setVisibleLabelIds] = useState<Set<string>>(new Set());
   const initialized = useRef(false);
-  const lastZoomCheck = useRef(0);
 
   const mode = useAppStore((s) => s.mode);
   const year = useAppStore((s) => s.year);
@@ -152,78 +127,21 @@ export default function GlobeCanvas() {
     );
   }, [flyToTarget]);
 
-  const countryLabelInfo = useMemo(
-    () =>
-      countries.map((f) => {
-        const flagship = getCountryByNumericId(f.id);
-        const overview = flagship ? undefined : dataProvider.getCountryOverview(f.id);
-        const [lng, lat] = geoCentroid(f as unknown as Parameters<typeof geoCentroid>[0]);
-        return {
-          id: f.id,
-          lat,
-          lng,
-          name: flagship?.name ?? overview?.name ?? f.properties.name,
-          population: flagship?.population ?? overview?.population ?? 0,
-        };
-      }),
-    [countries]
-  );
-
-  const recomputeVisibleLabels = useCallback(() => {
-    const g = globeRef.current;
-    if (!g || countryLabelInfo.length === 0) return;
-    const pov = g.pointOfView();
-    const { width, height } = dims;
-
-    const candidates = countryLabelInfo
-      .filter((c) => angularDistanceDeg(pov.lat, pov.lng, c.lat, c.lng) <= 90)
-      .map((c) => {
-        const { x, y } = g.getScreenCoords(c.lat, c.lng, 0.011);
-        return { ...c, x, y };
-      })
-      .filter((c) => c.x >= 0 && c.x <= width && c.y >= 0 && c.y <= height)
-      .sort((a, b) => {
-        if (a.id === selectedCountryId) return -1;
-        if (b.id === selectedCountryId) return 1;
-        return b.population - a.population;
-      });
-
-    const placed: { x: number; y: number; r: number }[] = [];
-    const accepted = new Set<string>();
-    for (const c of candidates) {
-      const r = labelRadiusPx(c.name);
-      const collides = placed.some((p) => {
-        const dx = p.x - c.x;
-        const dy = p.y - c.y;
-        return dx * dx + dy * dy < (p.r + r + LABEL_PADDING_PX) ** 2;
-      });
-      if (!collides) {
-        placed.push({ x: c.x, y: c.y, r });
-        accepted.add(c.id);
-      }
-    }
-    setVisibleLabelIds(accepted);
-  }, [countryLabelInfo, dims, selectedCountryId]);
-
-  const handleZoom = useCallback(() => {
-    const now = Date.now();
-    if (now - lastZoomCheck.current < 150) return;
-    lastZoomCheck.current = now;
-    recomputeVisibleLabels();
-  }, [recomputeVisibleLabels]);
-
-  // Recompute decluttered labels whenever the candidate set or viewport changes
-  // (e.g. the initial load, or a tablet/phone rotating between orientations),
-  // and on a steady interval regardless — the continuous autoRotate-driven
-  // camera motion doesn't reliably keep re-triggering onZoom's listener in
-  // practice, so without this the label set goes stale as the globe keeps
-  // turning (some countries' labels rotate out of view with nothing new
-  // revealed to replace them).
-  useEffect(() => {
-    recomputeVisibleLabels();
-    const interval = setInterval(recomputeVisibleLabels, 400);
-    return () => clearInterval(interval);
-  }, [recomputeVisibleLabels]);
+  // Only the selected country gets a name label — covers both clicking a
+  // country and selecting one via search (both set selectedCountryId). This
+  // intentionally replaces an earlier always-on label layer: with ~195
+  // countries, any "show everything, declutter by priority" scheme still
+  // produced overlapping or visually busy text once zoomed in, so the
+  // simplest fix is to only ever render at most one label at a time.
+  const selectedLabel = useMemo(() => {
+    if (!selectedCountryId) return [];
+    const f = countries.find((c) => c.id === selectedCountryId);
+    if (!f) return [];
+    const flagship = getCountryByNumericId(f.id);
+    const overview = flagship ? undefined : dataProvider.getCountryOverview(f.id);
+    const [lng, lat] = geoCentroid(f as unknown as Parameters<typeof geoCentroid>[0]);
+    return [{ lat, lng, name: flagship?.name ?? overview?.name ?? f.properties.name }];
+  }, [countries, selectedCountryId]);
 
   const handlePolygonClick = useCallback(
     (polygon: object) => {
@@ -353,11 +271,6 @@ export default function GlobeCanvas() {
   const ringColor = useCallback(() => (t: number) => `rgba(251,146,60,${1 - t})`, []);
   const noop = useCallback(() => {}, []);
 
-  const visibleLabels = useMemo(
-    () => countryLabelInfo.filter((c) => visibleLabelIds.has(c.id)),
-    [countryLabelInfo, visibleLabelIds]
-  );
-
   return (
     <div ref={containerRef} className="h-full w-full">
       <GlobeGL
@@ -379,8 +292,7 @@ export default function GlobeCanvas() {
         polygonLabel={polygonLabel}
         onPolygonHover={handlePolygonHover}
         onPolygonClick={handlePolygonClick}
-        onZoom={handleZoom}
-        labelsData={visibleLabels}
+        labelsData={selectedLabel}
         labelLat={labelLat}
         labelLng={labelLng}
         labelText={labelText}
