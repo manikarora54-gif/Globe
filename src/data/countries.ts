@@ -1,11 +1,17 @@
 import type { Country } from "./types";
+import extendedCountriesJson from "./countries-extended.json";
 
 // Population/GDP figures are approximate (~2023-2024) order-of-magnitude figures
 // compiled from widely published World Bank / UN / IMF style statistics. They are
 // meant to give a reliable general picture, not to serve as precise real-time data.
 // ISO 3166-1 numeric `id` values match the feature ids used by world-atlas topojson,
 // so the globe can look countries up directly from the click event.
-export const countries: Record<string, Country> = {
+//
+// These 10 "flagship" countries were the original hand-curated deep profiles.
+// `countries-extended.json` (generated once from real, sourced data) now covers
+// the remaining ~185 sovereign countries at the same depth — see
+// `countries` below, which merges both into a single lookup.
+const flagshipCountries: Record<string, Country> = {
   "276": {
     id: "276",
     iso2: "DE",
@@ -818,6 +824,10 @@ export const countries: Record<string, Country> = {
     sources: ["World Bank", "United Nations", "IMF", "INE (Instituto Nacional de Estadística)"],
   },
 };
+
+const extendedCountries = extendedCountriesJson as unknown as Record<string, Country>;
+
+export const countries: Record<string, Country> = { ...flagshipCountries, ...extendedCountries };
 
 export const countryList = Object.values(countries);
 

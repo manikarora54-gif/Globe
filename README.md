@@ -39,7 +39,7 @@ Create a `.env.local` with `ANTHROPIC_API_KEY=sk-ant-...` to turn on the assista
 
 **Core globe (Phase 1)**
 - 3D Earth with real country borders, dark space background, procedural starfield, atmosphere glow, auto-rotate, drag-to-rotate, scroll/pinch-to-zoom
-- Click any of the world's ~195 countries; the 10 flagship countries (Germany, India, United States, United Kingdom, France, China, Japan, Russia, Italy, Spain) get a rich tabbed panel (Overview, Geography, People, Economy, Government, Culture, Travel). Every other sovereign country gets a lighter but real, sourced **Overview** card (capital, population, area, currency, languages, government, calling code, TLD). Only genuine dependent territories and a few disputed regions with no clean ISO code (Puerto Rico, Hong Kong, Greenland, Western Sahara, etc.) fall back to a short explanatory note — never a dead click.
+- Click any of the world's ~195 countries to get a rich tabbed panel (Overview, Geography, People, Economy, Government, Culture, Travel) with real, sourced data. Only genuine dependent territories and a few disputed regions with no clean ISO code (Puerto Rico, Hong Kong, Greenland, Western Sahara, etc.) fall back to a short explanatory note — never a dead click.
 - Global search (⌘K) across all ~195 countries, cities, and historical events, categorized results, flies the camera to the selection
 - Fully responsive: side panel on desktop (≥1024px), full-width bottom sheet on mobile *and* tablet (portrait and landscape up to 1024px, where a narrow 420px sidebar would feel cramped); touch rotate/pinch works
 
@@ -60,7 +60,7 @@ Create a `.env.local` with `ANTHROPIC_API_KEY=sk-ant-...` to turn on the assista
 - Graceful, honest "not configured" state when `ANTHROPIC_API_KEY` is absent, rather than a broken chat box
 
 **Visualization modes (Phase 5, partial)**
-- **Explore**, **History**, **Population**, and **Economy** modes are live. Population coloring uses real data for all ~195 countries (flagship + overview tier); Economy coloring uses real GDP data for the 10 flagship countries only, since GDP figures are more volatile and riskier to state confidently for every country without a live data source (other countries stay neutral there rather than showing invented numbers)
+- **Explore**, **History**, **Population**, and **Economy** modes are live, both colored using real data for all ~195 countries
 - **Languages**, **Climate**, **Geography**, **Conflict**, **Empires**, **Trade** are visible in the mode switcher and clearly labeled "coming soon" rather than silently doing nothing
 
 ## Data layer
@@ -72,18 +72,15 @@ currently live in `src/data/*.ts`. Swapping in Wikidata, a Postgres/Supabase
 schema, or any other source later means rewriting `data-provider.ts` only;
 no UI code needs to change.
 
-Two tiers of country data:
-- **Flagship (`src/data/countries.ts`, 10 countries)** — full profiles:
-  geography, people, economy, government, culture, travel, a historical
-  timeline, and relationships to other countries, each with a source list.
-- **Overview (`src/data/country-overviews.ts`, 185 countries)** — every
-  other UN-recognized sovereign country (plus Vatican City, Palestine, and
-  Taiwan). Lighter by design: just the stable, low-risk-of-error facts
-  (capital, government type, currency, official language(s), area, calling
-  code, TLD, continent/region) and an approximate ~2023 population. No
-  economic, cultural, or historical claims are made for these — that's
-  precisely what keeps them safe to state confidently for every country in
-  the world.
+All ~195 countries (`src/data/countries.ts`, merging 10 originally
+hand-curated "flagship" entries with `src/data/countries-extended.json`,
+185 more) now get the same full profile depth: geography, people, economy,
+government, culture, travel, a historical timeline, and relationships to
+other countries, each with a source list. Figures (GDP, population, etc.)
+are real-world order-of-magnitude estimates compiled from widely published
+World Bank / UN / IMF-style statistics — reliable for a general picture,
+not precise real-time data, and intentionally thinner for countries with
+less public statistical coverage rather than padded to look complete.
 
 Genuinely non-sovereign dependent territories (Puerto Rico, Hong Kong,
 Macao, Greenland, Bermuda, the Crown dependencies, French/British/Dutch/US
@@ -105,12 +102,6 @@ GeoJSON client-side with `topojson-client`.
 
 Being upfront about the gap between this build and the full spec:
 
-- **Only 10 countries have full profiles.** Every country is clickable and
-  selectable (search, relationships, event links all work for all ~176),
-  but only the 10 listed above have real Overview/Geography/People/Economy/
-  Government/Culture/Travel content. Extending to the rest means adding more
-  entries to `src/data/countries.ts` (or wiring a real API in
-  `data-provider.ts`) — the data model doesn't need to change.
 - **No historical border geometry.** History Mode changes the timeline,
   the events shown, and each country's historical era description, but the
   country *shapes* on the globe are always present-day borders — real

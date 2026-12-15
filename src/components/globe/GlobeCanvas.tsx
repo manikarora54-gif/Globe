@@ -16,10 +16,6 @@ interface CountryFeature {
   geometry: { type: string; coordinates: unknown };
 }
 
-const SUPPORTED_IDS = new Set([
-  "276", "356", "840", "826", "250", "156", "392", "643", "380", "724",
-]);
-
 function buildStarfield(count = 2200, radius = 800) {
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
@@ -137,10 +133,9 @@ export default function GlobeCanvas() {
     if (!selectedCountryId) return [];
     const f = countries.find((c) => c.id === selectedCountryId);
     if (!f) return [];
-    const flagship = getCountryByNumericId(f.id);
-    const overview = flagship ? undefined : dataProvider.getCountryOverview(f.id);
+    const country = getCountryByNumericId(f.id);
     const [lng, lat] = geoCentroid(f as unknown as Parameters<typeof geoCentroid>[0]);
-    return [{ lat, lng, name: flagship?.name ?? overview?.name ?? f.properties.name }];
+    return [{ lat, lng, name: country?.name ?? f.properties.name }];
   }, [countries, selectedCountryId]);
 
   const handlePolygonClick = useCallback(
@@ -172,10 +167,10 @@ export default function GlobeCanvas() {
       const f = polygon as CountryFeature;
       const isSelected = f.id === selectedCountryId;
       const isHovered = f.id === hoveredId;
-      const isSupported = SUPPORTED_IDS.has(f.id);
+      const hasData = !!getCountryByNumericId(f.id);
 
       if (mode === "population") {
-        const pop = getCountryByNumericId(f.id)?.population ?? dataProvider.getCountryOverview(f.id)?.population;
+        const pop = getCountryByNumericId(f.id)?.population;
         if (pop === undefined) return "rgba(120,130,150,0.12)";
         const color = populationColor(pop);
         return isSelected ? color.replace("0.85", "1") : color;
@@ -189,7 +184,7 @@ export default function GlobeCanvas() {
 
       if (isSelected) return "rgba(56,189,248,0.85)";
       if (isHovered) return "rgba(148,197,255,0.55)";
-      if (isSupported) return "rgba(90,140,200,0.28)";
+      if (hasData) return "rgba(90,140,200,0.28)";
       return "rgba(90,110,140,0.16)";
     },
     [selectedCountryId, hoveredId, mode]
@@ -229,9 +224,8 @@ export default function GlobeCanvas() {
   const polygonLabel = useCallback((polygon: object) => {
     const f = polygon as CountryFeature;
     const c = getCountryByNumericId(f.id);
-    const overview = c ? undefined : dataProvider.getCountryOverview(f.id);
-    const flag = c?.flagEmoji ?? overview?.flagEmoji;
-    const capital = c?.capital ?? overview?.capital;
+    const flag = c?.flagEmoji;
+    const capital = c?.capital;
     return `<div style="
         background: rgba(10,14,24,0.92); border:1px solid rgba(255,255,255,0.12);
         padding:8px 12px; border-radius:8px; color:#f5f6fa; font-family:inherit;

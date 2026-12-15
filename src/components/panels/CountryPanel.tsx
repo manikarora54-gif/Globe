@@ -59,56 +59,7 @@ export function CountryPanel() {
 
   if (!countryId) return null;
   const country = getCountryByNumericId(countryId);
-  const overview = dataProvider.getCountryOverview(countryId);
   const fallbackName = (countryNames as Record<string, string>)[countryId];
-
-  if (!country && overview) {
-    return (
-      <div className="flex h-full flex-col">
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 p-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl leading-none">{overview.flagEmoji}</span>
-              <h2 className="text-lg font-semibold text-white">{overview.name}</h2>
-            </div>
-            <p className="mt-0.5 text-xs text-neutral-500">{overview.officialName}</p>
-          </div>
-          <div className="flex items-center gap-1">
-            <Button size="icon" variant="ghost" onClick={openAtlasAI} title="Ask Atlas AI about this country" aria-label="Ask Atlas AI about this country">
-              <span className="text-sky-400">✦</span>
-            </Button>
-            <Button size="icon" variant="ghost" onClick={closePanel} aria-label="Close panel">
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-
-        <ScrollArea className="flex-1">
-          <div className="space-y-4 p-4">
-            <div className="rounded-lg border border-dashed border-white/15 p-3 text-xs text-neutral-400">
-              Core facts only for now — World Atlas ships full, deep profiles (history, culture, economy, travel)
-              for 10 flagship countries. {overview.name}&apos;s core data is real and sourced, just lighter.
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2">
-              <Stat label="Capital" value={overview.capital} />
-              <Stat label="Continent" value={overview.continent} />
-              <Stat label="Population" value={`${formatNumber(overview.population)} (${overview.populationYear})`} />
-              <Stat label="Area" value={`${overview.area.toLocaleString()} km²`} />
-              <Stat label="Currency" value={`${overview.currency.name} (${overview.currency.symbol})`} />
-              <Stat label="Government" value={overview.government} />
-              <Stat label="Calling code" value={overview.callingCode} />
-              <Stat label="Internet TLD" value={overview.tld} />
-            </div>
-            <Section title="Official languages" items={overview.languages} />
-            <Section title="Region" items={[overview.region]} />
-            <p className="pt-2 text-[11px] text-neutral-600">
-              Sources: World Bank, United Nations, CIA World Factbook–style general references
-            </p>
-          </div>
-        </ScrollArea>
-      </div>
-    );
-  }
 
   if (!country) {
     return (
@@ -281,10 +232,7 @@ export function CountryPanel() {
               <Section
                 title="Neighboring countries"
                 items={country.neighbors.map(
-                  (id) =>
-                    getCountryByNumericId(id)?.name ??
-                    dataProvider.getCountryOverview(id)?.name ??
-                    countryNames[id as keyof typeof countryNames]
+                  (id) => getCountryByNumericId(id)?.name ?? countryNames[id as keyof typeof countryNames]
                 )}
               />
             </TabsContent>
