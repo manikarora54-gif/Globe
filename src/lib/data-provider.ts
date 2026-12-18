@@ -4,7 +4,13 @@
 import { countries, countryList, getCountryByNumericId } from "@/data/countries";
 import { cities, cityList } from "@/data/cities";
 import { events, getEventsForCountry, getEventById } from "@/data/events";
-import type { Country, City, HistoricalEvent } from "@/data/types";
+import type { Country, City, HistoricalEvent, VisaRequirement, VisaDestinationInfo } from "@/data/types";
+import { SUPPORTED_PASSPORTS, getSupportedPassport } from "@/data/visa-passports";
+import visaMatrixJson from "@/data/visa-matrix.json";
+import visaDestinationInfoJson from "@/data/visa-destination-info.json";
+
+const visaMatrix = visaMatrixJson as unknown as Record<string, Record<string, VisaRequirement>>;
+const visaDestinationInfo = visaDestinationInfoJson as unknown as Record<string, VisaDestinationInfo>;
 
 export const dataProvider = {
   getAllCountries(): Country[] {
@@ -33,6 +39,17 @@ export const dataProvider = {
   },
   getEventsForYear(year: number, toleranceYears = 0): HistoricalEvent[] {
     return events.filter((e) => Math.abs(e.year - year) <= toleranceYears);
+  },
+  getSupportedPassports() {
+    return SUPPORTED_PASSPORTS;
+  },
+  getVisaRequirement(destinationId: string, passportId: string): VisaRequirement | undefined {
+    const passport = getSupportedPassport(passportId);
+    if (!passport) return undefined;
+    return visaMatrix[passport.matrixKey]?.[destinationId];
+  },
+  getVisaDestinationInfo(destinationId: string): VisaDestinationInfo | undefined {
+    return visaDestinationInfo[destinationId];
   },
 };
 

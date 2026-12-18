@@ -144,3 +144,32 @@ export type GlobeMode =
   | "conflict"
   | "empires"
   | "trade";
+
+// Visa/entry requirements are bilateral (passport nationality x destination)
+// and change often, so this is deliberately scoped to a curated set of major
+// passport nationalities rather than a full matrix for all ~195 countries —
+// see `SUPPORTED_PASSPORT_IDS` in `src/data/visa-passports.ts`. Everything
+// here is general, widely-published guidance, not legal advice, and the UI
+// must always show a "verify with the destination's embassy/consulate"
+// disclaimer since policies can change at any time.
+export type VisaStatus =
+  | "home" // destination is the traveler's own passport country
+  | "freedom-of-movement" // e.g. Schengen/EU passport within the Schengen/EU area
+  | "visa-free"
+  | "eta-required" // electronic travel authorization (not a visa, but required pre-travel)
+  | "e-visa"
+  | "visa-on-arrival"
+  | "visa-required";
+
+export interface VisaRequirement {
+  status: VisaStatus;
+  maxStayDays?: number; // typical permitted stay for visa-free/eTA/e-visa/on-arrival entry
+  processingTime: string; // e.g. "Instant", "1-3 business days", "2-4 weeks"
+  notes?: string; // brief, real caveat — not a full legal breakdown
+}
+
+export interface VisaDestinationInfo {
+  visaTypesOffered: string[]; // e.g. ["Tourist", "Business", "Transit", "Student", "Work"]
+  documentChecklist: string[]; // standard baseline documents most applicants need
+  notes?: string;
+}

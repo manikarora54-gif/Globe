@@ -1,15 +1,110 @@
 "use client";
 import { useState } from "react";
-import { X, MapPin, ArrowRight } from "lucide-react";
+import { X, MapPin, ArrowRight, Plane } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
 import { getCountryByNumericId } from "@/data/countries";
 import { dataProvider } from "@/lib/data-provider";
 import countryNames from "@/data/country-names.json";
+import type { VisaStatus } from "@/data/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency, formatNumber, yearLabel } from "@/lib/utils";
+
+const VISA_STATUS_DISPLAY: Record<VisaStatus, { label: string; className: string }> = {
+  home: { label: "Home country", className: "border-transparent bg-white/10 text-neutral-300" },
+  "freedom-of-movement": { label: "Freedom of movement", className: "border-transparent bg-emerald-500/20 text-emerald-300" },
+  "visa-free": { label: "Visa-free", className: "border-transparent bg-emerald-500/20 text-emerald-300" },
+  "eta-required": { label: "eTA required (online, pre-travel)", className: "border-transparent bg-sky-500/20 text-sky-300" },
+  "e-visa": { label: "e-Visa required", className: "border-transparent bg-amber-500/20 text-amber-300" },
+  "visa-on-arrival": { label: "Visa on arrival", className: "border-transparent bg-orange-500/20 text-orange-300" },
+  "visa-required": { label: "Visa required", className: "border-transparent bg-rose-500/20 text-rose-300" },
+};
+
+function VisaTab({ destinationId }: { destinationId: string }) {
+  const travelerPassportId = useAppStore((s) => s.travelerPassportId);
+  const setTravelerPassportId = useAppStore((s) => s.setTravelerPassportId);
+  const passports = dataProvider.getSupportedPassports();
+  const destinationInfo = dataProvider.getVisaDestinationInfo(destinationId);
+  const requirement = travelerPassportId ? dataProvider.getVisaRequirement(destinationId, travelerPassportId) : undefined;
+  const selectedPassportCountry = travelerPassportId ? getCountryByNumericId(travelerPassportId) : undefined;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+          Traveling on a passport from
+        </h4>
+        <Select value={travelerPassportId ?? undefined} onValueChange={setTravelerPassportId}>
+          <SelectTrigger>
+            <SelectValue placeholder="Choose your passport country…" />
+          </SelectTrigger>
+          <SelectContent>
+            {passports.map((p) => {
+              const c = getCountryByNumericId(p.id);
+              if (!c) return null;
+              return (
+                <SelectItem key={p.id} value={p.id}>
+                  {c.flagEmoji} {c.name}
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {!travelerPassportId && (
+        <p className="rounded-lg border border-dashed border-white/15 p-3 text-xs text-neutral-400">
+          Pick a passport country above to see visa requirements for traveling there.
+        </p>
+      )}
+
+      {travelerPassportId && requirement && (
+        <div className="rounded-lg bg-white/5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-sm text-neutral-300">
+              <Plane className="h-3.5 w-3.5 text-sky-400" />
+              {selectedPassportCountry?.flagEmoji} {selectedPassportCountry?.name} passport
+            </span>
+            <Badge className={VISA_STATUS_DISPLAY[requirement.status].className}>
+              {VISA_STATUS_DISPLAY[requirement.status].label}
+            </Badge>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Stat label="Processing time" value={requirement.processingTime} />
+            <Stat
+              label="Typical max stay"
+              value={requirement.maxStayDays ? `${requirement.maxStayDays} days` : "—"}
+            />
+          </div>
+          {requirement.notes && <p className="mt-2 text-xs text-neutral-400">{requirement.notes}</p>}
+        </div>
+      )}
+
+      {travelerPassportId && !requirement && (
+        <p className="rounded-lg border border-dashed border-white/15 p-3 text-xs text-neutral-400">
+          No specific visa data available for this passport/destination combination yet.
+        </p>
+      )}
+
+      {destinationInfo && (
+        <>
+          <Section title="Visa types offered" items={destinationInfo.visaTypesOffered} />
+          <Section title="Typical required documents" items={destinationInfo.documentChecklist} />
+          {destinationInfo.notes && <p className="text-xs text-neutral-400">{destinationInfo.notes}</p>}
+        </>
+      )}
+
+      <p className="rounded-lg border border-dashed border-white/15 p-3 text-[11px] text-neutral-500">
+        General guidance only, based on widely published visa policies — not legal advice, and not a substitute
+        for checking the destination country&apos;s embassy, consulate, or official government site. Visa rules
+        change often; always verify before booking travel.
+      </p>
+    </div>
+  );
+}
 
 const RELATIONSHIP_LABEL: Record<string, string> = {
   border: "Border",
@@ -115,6 +210,7 @@ export function CountryPanel() {
               <TabsTrigger value="government">Government</TabsTrigger>
               <TabsTrigger value="culture">Culture</TabsTrigger>
               <TabsTrigger value="travel">Travel</TabsTrigger>
+              <TabsTrigger value="visa">Visa</TabsTrigger>
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
@@ -283,6 +379,10 @@ export function CountryPanel() {
               <Section title="UNESCO World Heritage Sites" items={country.travel.unescoSites} />
               <Section title="National parks" items={country.travel.nationalParks} />
               <Section title="Popular destinations" items={country.travel.popularDestinations} />
+            </TabsContent>
+
+            <TabsContent value="visa">
+              <VisaTab destinationId={country.id} />
             </TabsContent>
           </Tabs>
         </div>

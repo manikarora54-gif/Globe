@@ -28,6 +28,20 @@ interface AppState {
 
   flyToTarget: { lat: number; lng: number; altitude?: number } | null;
   flyTo: (lat: number, lng: number, altitude?: number) => void;
+
+  travelerPassportId: string | null;
+  setTravelerPassportId: (id: string | null) => void;
+}
+
+const PASSPORT_STORAGE_KEY = "world-atlas:travelerPassportId";
+
+function loadStoredPassportId(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(PASSPORT_STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -58,4 +72,15 @@ export const useAppStore = create<AppState>((set) => ({
 
   flyToTarget: null,
   flyTo: (lat, lng, altitude = 1.5) => set({ flyToTarget: { lat, lng, altitude } }),
+
+  travelerPassportId: loadStoredPassportId(),
+  setTravelerPassportId: (id) => {
+    try {
+      if (id) window.localStorage.setItem(PASSPORT_STORAGE_KEY, id);
+      else window.localStorage.removeItem(PASSPORT_STORAGE_KEY);
+    } catch {
+      // ignore (private browsing / storage disabled)
+    }
+    set({ travelerPassportId: id });
+  },
 }));
